@@ -5,28 +5,58 @@ import { User } from "../models/user.js"
 
 export const getUserForSidebar = async (req, res) => {
     try {
-        const userId = req.user._id
-
-        // 🛠 FIXED: $ne instead of _ne
-        const filteredUser = await User.find({ _id: { $ne: userId } }).select('-password')
-
-        const unseenMessages = {}
-
-        const promises = filteredUser.map(async (user) => {
-            const message = await Message.find({ senderId: user._id, receiverId: userId, seen: false })
-            if (message.length > 0) {
-                unseenMessages[user._id] = message.length
-            }
-        })
-
-        await Promise.all(promises)
-
-        res.json({ success: true, users: filteredUser, unseenMessages })
-
+      const userId = req.user._id;
+  
+      const allUsers = await User.find({ _id: { $ne: userId } }).select("-password");
+  
+      const unseenMessages = {};
+      const enrichedUsers = [];
+  
+      const promises = allUsers.map(async (user) => {
+        const userIdStr = user._id.toString();
+        const isOnline = Boolean(userSocketMap[userIdStr]);
+  
+        const messages = await Message.find({
+          senderId: user._id,
+          receiverId: userId,
+          seen: false,
+        });
+  
+        const hasUnseen = messages.length > 0;
+        if (hasUnseen) {
+          unseenMessages[userIdStr] = messages.length;
+        }
+  
+        enrichedUsers.push({
+          ...user._doc,
+          online: isOnline,
+          hasUnseen,
+        });
+      });
+  
+      await Promise.all(promises);
+  
+      // Sort users by: online + hasUnseen > online > offline + hasUnseen > offline
+      enrichedUsers.sort((a, b) => {
+        const score = (u) => {
+          if (u.online && u.hasUnseen) return 4;
+          if (u.online && !u.hasUnseen) return 3;
+          if (!u.online && u.hasUnseen) return 2;
+          return 1;
+        };
+        return score(b) - score(a); // higher score first
+      });
+  
+      res.json({
+        success: true,
+        users: enrichedUsers,
+        unseenMessages,
+      });
     } catch (error) {
-        res.json({ success: false, message: error.message })
+      res.json({ success: false, message: error.message });
     }
-}
+  };
+  
 
 
 export const getMessage = async (req, res) => {
