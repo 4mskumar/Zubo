@@ -3,7 +3,7 @@ import { createContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { io } from "socket.io-client"; // ✅ Import fixed
 
-const backendUrl = "http://localhost:5000";
+const backendUrl = "https://zubo-backend.onrender.com";
 axios.defaults.baseURL = backendUrl; // ✅ Still valid, since you're using global axios
 
 export const AuthContext = createContext();
@@ -104,3 +104,4 @@ export const AuthProvider = ({ children }) => {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
+
